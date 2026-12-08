@@ -1,0 +1,77 @@
+module tb_if #(  parameter int CLK_T = 10 );
+    
+    localparam int MWORDS = 1024;
+    localparam int DW = 32;
+    localparam int AW = $clog2(MWORDS);
+
+    logic clk, rst;
+    logic instr_vld;
+    logic [31:0] instr;
+    ctrl_t ctrl;
+
+    gba_bus #( .DW( DW ) .AW( AW ) ) mbus;
+    logic m_req, m_rw, m_bsy;
+    logic [DW/8-1:0] m_be;
+    logic [AW-1:0] m_addr;
+    logic [DW-1:0] m_rdata, m_wdata;
+
+    // Clock Generation
+    localparam time CLK_HI = (CLK_T/2) ns;
+    localparam time CLK_LO = (CLK_T/2) ns;
+    localparam time CLK_T  = CLK_HI + CLK_LO;
+
+    initial begin
+    clk <= '0;
+        forever begin
+            #CLK_LO;
+            clk <= '1;
+            #CLK_HI;
+            clk <= '0;
+        end
+    end
+   
+    // Reset Generation
+    localparam time RST_LO = (5*CLK_HI) ns;
+
+    initial begin
+        rst <= '0;
+        #RST_LO;
+        rst <= '1;
+    end
+
+   /* Bus response */ 
+    mem_block #( .WORDS( MWORDS ),
+                 .DW   (     DW ) )
+              sim_mem ( .clk_i  (      clk_i ),
+                        .en_i   (   m_req ),
+                        .we_i   (    m_rw ),
+                        .be_i   (    m_be ),
+                        .addr_i (  m_addr ),
+                        .data_i ( m_wdata ),
+                        .data_o ( m_rdata ) );
+
+    assign m_req = mbus.req;
+    assign m_rw = mbus.rw;
+    assign m_be = mbus.be;
+    assign m_addr = mbus.addr;
+    assign m_wdata = mbus.wdata;
+    assign mbus.rdata = m_rdata;
+    always_ff @( posedge clk ) mbus.vld <= mbus.req & ~mbus.rw;
+    assign mbus.bsy = 1'b0;
+
+    /* DUT */
+    ifetch DuT ( .clk_i         (       clk ),
+                 .rst_ni        (       rst ),
+                 .ctrl_i        (      ctrl ),
+                 .instr_vld_o   ( instr_vls ),
+                 .instr_o       (     instr ),
+                 .sys_bus_m     (      mbus ) );
+
+    /* Control */
+    initial begin : ctrl_block
+        $display( "[TESTBENCH]: CLK_T = %d ns\n", CLK_T);
+        $display( "[TESTBENCH]: RST_LO = %d ns\n", RST_LO);
+        $display( "[TESTBENCH]: DW = %d ns\n", DW);
+        $display( "[TESTBENCH]: AW = %d ns\n", AW);
+    begin
+endmodule // tb_if

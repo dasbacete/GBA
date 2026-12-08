@@ -1,0 +1,113 @@
+
+use cpu_pkg::*;
+
+module gba_bus_interaface ( input logic                     clk_i,
+                            input logic                     rst_ni,
+                            input logic                     en_i,
+                            input logic    [CPU_ADDR_W-1:0] addr_i,
+                            output logic                    instr_vld_o,
+                            output logic  [CPU_INSTR_W-1:0] instr_o,
+                            gba_bus.master                  sys_bus_m );
+    
+    typedef enum {
+        off,
+        boot,
+        on
+    } state_t;
+
+    gba_bus #( .DW( CPU_DATA_W ), .AW( CPU_ADDR_W ) ) sys_bus_i;
+
+    logic bus_bsy, buffer_empty;
+    logic do_fetch, do_read;
+    state_t st, st_n;
+
+    assign do_fetch = ( st == on );
+    assign do_read = ( st != off );
+
+    always_ff @( posedge clk_i ) begin
+        if ( st != st_n ) begin
+            st <= st_n;
+        end
+        if ( rst_i == 1'b1 ) begin
+            st <= off;
+        end
+    end
+
+    always_comb begin
+        st_n = st;
+        case ( st )
+            off : begin
+                if ( en_i == 1'b1 ) begin
+                    if ( buffer_empty == 1'b0 ) begin
+                        st_n = boot;
+                    end else begin
+                        st_n = on;
+                    end
+                end
+            end
+            boot : begin
+                if ( en_i == 1'b0 ) begin
+                    st_n = off;
+                end else begin
+                    if ( buffer_empty == 1'b1 ) begin
+                        st_n = on;
+                    end
+                end
+            end
+            on : begin
+                if ( en_i == 1'b1 ) begin
+                    st_n = off;
+                end
+            end
+        endcase
+    end
+
+    // Request Generation
+    assign sys_bus_i.req = do_fetch;
+    assign sys_bus_i.rw = 1'b0; // always_read
+    assign sys_bus_i.addr = addr_i;
+    assign sys_bus_i.wdata = 32'h0;
+    assign sys_bus_i.be = 4'hF;
+    
+    assign bus_bsy = sys_bus_m.bsy;
+
+    // Counter CPU stalls
+    // This fifo needs to pop every clk that CPU is on and ready to fetch an
+    // instr. If CPU stalls fifo receives new data. Once CPU starts fetching
+    // again, first it needs to empty the fifo -> State control inside this
+    // interface. To cut the combinational through the bsy path we might need
+    // to add some other control logic.
+    ff_fifo #( .DEPTH (           1 ),
+               .DW    ( CPU_INSTR_W )
+    instr_buffer_i ( .clk_i   (                    clk_i ), 
+                     .rst_ni  (                   rst_ni ),
+                     .pop_i   (                  do_read ), 
+                     .push_i  ( sys_bus_i.vld & ~bus_bsy ),
+                     .full_o  (                          ), 
+                     .empty_o (             buffer_empty ),
+                     .d_i     (          sys_bus_i.rdata ),
+                     .d_o     (                  instr_o ) );
+
+    // Registered Bus Interface
+    always_ff @( posedge clk_i ) begin // output
+        if ( ( sys_bus_i.req == 1'b1 || sys_bus_m.req == 1'b1 ) && bus_bsy == 1'b0 ) begin
+            sys_bus_m.req <= sys_bus_i.req;
+        end
+        if ( sys_bus_i.req == 1'b1 && bus_bsy == 1'b0 ) begin
+            sys_bus_m.wdata <= sys_bus_i.wdata;
+            sys_bus_m.addr <= sys_bus_i.addr;
+            sys_bus_m.rw <= sys_bus_i.rw;
+            sys_bus_m.be <= sys_bus_i.be;
+        end 
+    end
+
+    always_ff @( posedge clk_i ) begin // input
+        if ( ( sys_bus_i.vld == 1'b1 || sys_bus_m.vld == 1'b1 ) && bus_bsy == 1'b0 ) begin
+            sys_bus_m.vld <= sys_bus_i.vld;
+        end
+        if ( sys_bus_m.vld == 1'b1 && bus_bsy == 1'b0 ) begin
+            sys_bus_i.rdata <= sys_bus_m.rdata;
+        end
+    end
+
+endmodule // gba_bus_interaface
