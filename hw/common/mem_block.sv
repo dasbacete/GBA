@@ -10,14 +10,17 @@ module mem_block #( parameter int WORDS = 1024,
                     input logic  [DW-1:0] data_i
                     output logic [DW-1:0] data_o );
  
-    logic [7:0] mem [BW-1:0][0:WORDS-1];
-    logic [7:0] del [BW-1:0][0:DEL];
+    logic [7:0] mem [0:WORDS-1][BW-1:0];
+    logic [BW-1:0][7:0] word;
+    logic [7:0] del [0:DEL][BW-1:0];
+
+    assign word = data_i;
 
     always @(*) begin
         if ( en_i == 1'b1 && we_i == 1'b1 ) begin
             for (int i = 0; i < BW; i = i + 1) begin
                 if ( be_i[i] == 1'b1 ) begin
-                    mem[addr_i][i] = data_i[i];
+                    mem[addr_i][i] = word[i];
                 end
             end
         end
@@ -29,6 +32,6 @@ module mem_block #( parameter int WORDS = 1024,
         for (int i = 0; i < DEL; i = i + 1) 
             del[i+1] <= del[i];
 
-    assign data_o = del_i[DEL];
+    assign data_o = {del[DEL][3], del[DEL][2], del[DEL][1], del[DEL][0]};
 
 endmodule // mem_block

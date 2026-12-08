@@ -39,9 +39,19 @@ module tb_if #(  parameter int CLK_T = 10 );
         rst <= '1;
     end
 
-   /* Bus response */ 
+    // Load binary code
+    initial begin
+        automatic string firmware;
+        if ($value$plusargs("firmware=%s", firmware)) begin
+          $display("[TESTBENCH]: loading firmware %0s", firmware);
+        end else begin
+          $display("[TESTBENCH]: no firmware specified");
+        end
+        $readmemb(firmware, sim_mem.mem);
+    end
+    /* Bus response */ 
     mem_block #( .WORDS( MWORDS ),
-                 .DW   (     DW ) )
+                 .DW   (     DW ),
               sim_mem ( .clk_i  (      clk_i ),
                         .en_i   (   m_req ),
                         .we_i   (    m_rw ),
