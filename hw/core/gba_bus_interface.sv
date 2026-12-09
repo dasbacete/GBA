@@ -1,7 +1,7 @@
 
-use cpu_pkg::*;
+import cpu_pkg::*;
 
-module gba_bus_interaface ( input logic                     clk_i,
+module gba_bus_interface ( input logic                     clk_i,
                             input logic                     rst_ni,
                             input logic                     en_i,
                             input logic    [CPU_ADDR_W-1:0] addr_i,
@@ -15,7 +15,7 @@ module gba_bus_interaface ( input logic                     clk_i,
         on
     } state_t;
 
-    gba_bus #( .DW( CPU_DATA_W ), .AW( CPU_ADDR_W ) ) sys_bus_i;
+    gba_bus #( .DW( CPU_DATA_W ), .AW( CPU_ADDR_W ) ) sys_bus_i ( .sys_clk ( clk_i ), .sys_rst_n ( rst_ni ) );
 
     logic bus_bsy, buffer_empty;
     logic do_fetch, do_read;
@@ -23,12 +23,13 @@ module gba_bus_interaface ( input logic                     clk_i,
 
     assign do_fetch = ( st == on );
     assign do_read = ( st != off );
+    assign intr_vld_o = do_read;
 
     always_ff @( posedge clk_i ) begin
         if ( st != st_n ) begin
             st <= st_n;
         end
-        if ( rst_i == 1'b1 ) begin
+        if ( rst_ni == 1'b1 ) begin
             st <= off;
         end
     end
@@ -78,7 +79,7 @@ module gba_bus_interaface ( input logic                     clk_i,
     // interface. To cut the combinational through the bsy path we might need
     // to add some other control logic.
     ff_fifo #( .DEPTH (           1 ),
-               .DW    ( CPU_INSTR_W )
+               .DW    ( CPU_INSTR_W ) )
     instr_buffer_i ( .clk_i   (                    clk_i ), 
                      .rst_ni  (                   rst_ni ),
                      .pop_i   (                  do_read ), 
@@ -103,7 +104,7 @@ module gba_bus_interaface ( input logic                     clk_i,
 
     always_ff @( posedge clk_i ) begin // input
         if ( ( sys_bus_i.vld == 1'b1 || sys_bus_m.vld == 1'b1 ) && bus_bsy == 1'b0 ) begin
-            sys_bus_m.vld <= sys_bus_i.vld;
+            sys_bus_i.vld <= sys_bus_m.vld;
         end
         if ( sys_bus_m.vld == 1'b1 && bus_bsy == 1'b0 ) begin
             sys_bus_i.rdata <= sys_bus_m.rdata;

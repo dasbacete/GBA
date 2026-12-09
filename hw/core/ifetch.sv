@@ -1,14 +1,16 @@
 
-use cpu_pkg::*;
+import cpu_pkg::*;
 
 module ifetch ( input logic                   clk_i,
                 input logic                   rst_ni,
                 input ctrl_t                  ctrl_i,
                 output logic                  instr_vld_o,
-                output logic [GBA_DATA_W-1:0] instr_o,
+                output logic [CPU_DATA_W-1:0] instr_o,
                 gba_bus.master                sys_bus_m  );
 
-    logic [GBA_ADDR_W-1:0] pf_PC, PC;   
+    logic [CPU_ADDR_W-1:0] pf_PC, PC;   
+    logic [CPU_DATA_W-1:0] instr;
+    logic instr_vld;
     logic do_fetch;
 
     assign do_fetch = ctrl_i.cpu_en & ~ctrl_i.cpu_bsy;
@@ -16,9 +18,9 @@ module ifetch ( input logic                   clk_i,
     always_ff @( posedge clk_i ) begin
        if ( do_fetch == 1'b1 ) begin
            if ( ctrl_i.isa_mode == 1'b1 ) begin
-               pf_PC <= pf_PC + '2;
+               pf_PC <= pf_PC + 'd2;
            end else begin
-               pf_PC <= pf_PC + '4;
+               pf_PC <= pf_PC + 'd4;
            end 
        end
        if ( rst_ni == 1'b0 ) begin
@@ -26,7 +28,7 @@ module ifetch ( input logic                   clk_i,
        end
     end
 
-    gba_bus_interaface bus_interface_i ( 
+    gba_bus_interface bus_interface_i ( 
         .clk_i       (     clk_i ),
         .rst_ni      (    rst_ni ),
         .en_i        (  do_fetch ),

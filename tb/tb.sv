@@ -1,5 +1,5 @@
-module tb_if #(  parameter int CLK_T = 10 );
-    
+module tb #(  parameter int CLK_T = 10 );
+
     localparam int MWORDS = 1024;
     localparam int DW = 32;
     localparam int AW = $clog2(MWORDS);
@@ -9,16 +9,16 @@ module tb_if #(  parameter int CLK_T = 10 );
     logic [31:0] instr;
     ctrl_t ctrl;
 
-    gba_bus #( .DW( DW ) .AW( AW ) ) mbus;
+    gba_bus #( .DW( DW ), .AW( AW ) ) mbus ( .sys_clk ( clk ), .sys_rst_n ( rst ) );
+
     logic m_req, m_rw, m_bsy;
     logic [DW/8-1:0] m_be;
     logic [AW-1:0] m_addr;
     logic [DW-1:0] m_rdata, m_wdata;
 
     // Clock Generation
-    localparam time CLK_HI = (CLK_T/2) ns;
-    localparam time CLK_LO = (CLK_T/2) ns;
-    localparam time CLK_T  = CLK_HI + CLK_LO;
+    localparam time CLK_HI = (CLK_T/2);
+    localparam time CLK_LO = (CLK_T/2);
 
     initial begin
     clk <= '0;
@@ -31,7 +31,7 @@ module tb_if #(  parameter int CLK_T = 10 );
     end
    
     // Reset Generation
-    localparam time RST_LO = (5*CLK_HI) ns;
+    localparam time RST_LO = (5*CLK_HI);
 
     initial begin
         rst <= '0;
@@ -50,9 +50,9 @@ module tb_if #(  parameter int CLK_T = 10 );
         $readmemb(firmware, sim_mem.mem);
     end
     /* Bus response */ 
-    mem_block #( .WORDS( MWORDS ),
-                 .DW   (     DW ),
-              sim_mem ( .clk_i  (      clk_i ),
+    mem_block #( .WORDS ( MWORDS ),
+                 .DW    (     DW ) )
+              sim_mem ( .clk_i  (     clk ),
                         .en_i   (   m_req ),
                         .we_i   (    m_rw ),
                         .be_i   (    m_be ),
@@ -66,14 +66,15 @@ module tb_if #(  parameter int CLK_T = 10 );
     assign m_addr = mbus.addr;
     assign m_wdata = mbus.wdata;
     assign mbus.rdata = m_rdata;
+    assign mbus.bsy = m_bsy;
     always_ff @( posedge clk ) mbus.vld <= mbus.req & ~mbus.rw;
-    assign mbus.bsy = 1'b0;
+    assign m_bsy = 1'b0;
 
     /* DUT */
     ifetch DuT ( .clk_i         (       clk ),
                  .rst_ni        (       rst ),
                  .ctrl_i        (      ctrl ),
-                 .instr_vld_o   ( instr_vls ),
+                 .instr_vld_o   ( instr_vld ),
                  .instr_o       (     instr ),
                  .sys_bus_m     (      mbus ) );
 
@@ -83,5 +84,15 @@ module tb_if #(  parameter int CLK_T = 10 );
         $display( "[TESTBENCH]: RST_LO = %d ns\n", RST_LO);
         $display( "[TESTBENCH]: DW = %d ns\n", DW);
         $display( "[TESTBENCH]: AW = %d ns\n", AW);
-    begin
+        #1000ns;
+        $finish();
+    end
+
+`ifdef VCD
+    initial begin
+        $dumpfile("./waveform.vcd");
+        $dumpvars(0, tb_top);
+    end
+`endif
+
 endmodule // tb_if

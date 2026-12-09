@@ -11,15 +11,15 @@ interface gba_bus #( parameter int DW = 32,
     logic mclk, mrst;
 
     modport master (
-        output mclk, mrst;
-        output req, wdata, rw, addr, be;
-        input bsy, vld, rdata;
+        output mclk, mrst,
+        output req, wdata, rw, addr, be,
+        input bsy, vld, rdata
     );
 
     modport slave (
-        output mclk, mrst;
-        input req, wdata, rw, addr, be;
-        output bsy, vld, rdata;
+        output mclk, mrst,
+        input req, wdata, rw, addr, be,
+        output bsy, vld, rdata
     );
 
 endinterface; // gba_bus

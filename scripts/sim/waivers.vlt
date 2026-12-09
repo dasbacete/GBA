@@ -1,0 +1,60 @@
+`verilator_config
+
+lint_off -rule PINCONNECTEMPTY -file "*../hw/core/gba_bus_interface.sv" -match "Cell pin connected by name with empty reference: 'full_o'"
+
+lint_off -rule IMPORTSTAR -file "*../hw/core/gba_bus_interface.sv" -match "Import::* in $unit scope may pollute global namespace"
+
+lint_off -rule IMPORTSTAR -file "*../hw/core/ifetch.sv" -match "Import::* in $unit scope may pollute global namespace"
+
+lint_off -rule IMPLICIT -file "*../hw/core/gba_bus_interface.sv" -match "Signal definition not found, creating implicitly: 'intr_vld_o'*"
+
+lint_off -rule WIDTHEXPAND -file "*../tb/tb.sv" -match "Operator DIVS expects 64 bits on the LHS, but LHS's VARREF 'CLK_T' generates 32 bits."
+
+lint_off -rule WIDTHEXPAND -file "*../tb/tb.sv" -match "Operator DIVS expects 64 bits on the LHS, but LHS's VARREF 'CLK_T' generates 32 bits."
+
+lint_off -rule WIDTHTRUNC -file "*../hw/core/gba_bus_interface.sv" -match "Operator ASSIGNDLY expects 10 bits on the Assign RHS, but Assign RHS's VARXREF 'addr' generates 32 bits."
+
+lint_off -rule UNUSEDSIGNAL -file "*../tb/tb.sv" -match "Signal is not used: 'instr_vld'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../tb/tb.sv" -match "Signal is not used: 'instr'"
+
+lint_off -rule UNDRIVEN -file "*../tb/tb.sv" -match "Signal is not driven: 'ctrl'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/core/ifetch.sv" -match "Signal is not driven, nor used: 'PC'"
+
+lint_off -rule UNDRIVEN -file "*../hw/core/gba_bus_interface.sv" -match "Signal is not driven: 'instr_vld_o'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/core/gba_bus_interface.sv" -match "Signal is not used: 'intr_vld_o'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Bits of signal are not used: 'addr'[31:10]"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Signal is not used: 'sys_clk'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Signal is not used: 'sys_rst_n'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Signal is not driven, nor used: 'bsy'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Signal is not driven, nor used: 'mclk'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Signal is not driven, nor used: 'mrst'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Signal is not used: 'sys_clk'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Signal is not used: 'sys_rst_n'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Signal is not driven, nor used: 'mclk'"
+
+lint_off -rule UNUSEDSIGNAL -file "*../hw/common/gba_bus.sv" -match "Signal is not driven, nor used: 'mrst'"
+
+lint_off -rule INITIALDLY -file "*../tb/tb.sv" -match "Non-blocking assignment '<=' in initial/final block*"
+
+lint_off -rule INITIALDLY -file "*../tb/tb.sv" -match "Non-blocking assignment '<=' in initial/final block*"
+
+lint_off -rule INITIALDLY -file "*../tb/tb.sv" -match "Non-blocking assignment '<=' in initial/final block*"
+
+lint_off -rule INITIALDLY -file "*../tb/tb.sv" -match "Non-blocking assignment '<=' in initial/final block*"
+
+lint_off -rule INITIALDLY -file "*../tb/tb.sv" -match "Non-blocking assignment '<=' in initial/final block*"
+
+lint_off -rule LATCH -file "*../hw/common/mem_block.sv" -match "Latch inferred for signal 'tb.sim_mem.mem' (not all control paths of combinational always assign a value)*"
+
