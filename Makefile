@@ -45,9 +45,9 @@ DEFINES    ?=
 
 .DEFAULT_GOAL := all
 
-.PHONY: all $(BUILDIR) lint compile sim wave clean distclean help
+.PHONY: all sw $(BUILDIR) lint compile sim wave clean distclean help
 
-all: $(BUILDIR) lint compile sim
+all: $(BUILDIR) sw lint compile sim
 
 # ============================================================
 # Build directory
@@ -55,6 +55,13 @@ all: $(BUILDIR) lint compile sim
 
 $(BUILDIR):
 	mkdir -p build/
+
+# ============================================================
+# Compile sw
+# ============================================================
+
+sw:
+	$(MAKE) -C sw PROJECT=$(PROJECT)
 
 # ============================================================
 # Lint
@@ -92,7 +99,7 @@ compile: lint
 # Simulation
 # ============================================================
 
-sim: compile
+sim: sw compile
 	@echo "[SIM] Starting simulation..."
 
 	cd $(BUILDIR)/ && $(SIM_EXE) $(SIM_ARGS) \
