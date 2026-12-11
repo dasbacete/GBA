@@ -1,20 +1,28 @@
 module ff_fifo #( parameter int DEPTH = 1,
-                  parameter int DW = 32 )
+                  parameter int DW = 32,
+                  parameter int AMF = 0,
+                  parameter int AME = 0 )
                 ( input logic clk_i, rst_ni,
                   input logic pop_i, push_i,
                   output logic full_o, empty_o,
+                  output logic am_full_o, am_empty_o,
                   input logic [DW-1:0] d_i,
                   output logic [DW-1:0] d_o );
 
     localparam int FIFO_SIZE = (2**DEPTH);
 
     logic f_o_e;
+    logic [DEPTH:0] am_cnt;
     logic [DEPTH:0] rptr, wptr;
     logic [DW-1:0] regs [0:FIFO_SIZE-1];
 
+    assign am_cnt = wptr - rptr;
+    assign am_empty_o = (am_cnt <= AME);             // AME or fewer entries stored
+    assign am_full_o  = (am_cnt >= FIFO_SIZE - AMF); // AMF or fewer free slots left
+
     assign f_o_e = (rptr[DEPTH-1:0] == wptr[DEPTH-1:0]);
-    assign full_o = f_o_e && (rptr[DEPTH-1] != wptr[DEPTH-1]);
-    assign empty_o = f_o_e && (rptr[DEPTH-1] == wptr[DEPTH-1]);
+    assign full_o  = f_o_e && (rptr[DEPTH] != wptr[DEPTH]);
+    assign empty_o = f_o_e && (rptr[DEPTH] == wptr[DEPTH]);
 
     always_ff @( posedge clk_i ) begin
         if ( push_i == 1'b1 ) begin

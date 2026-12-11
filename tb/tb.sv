@@ -52,13 +52,13 @@ module tb #(  parameter int CLK_T = 10 );
     /* Bus response */ 
     mem_block #( .WORDS ( MWORDS ),
                  .DW    (     DW ) )
-              sim_mem ( .clk_i  (     clk ),
-                        .en_i   (   m_req ),
-                        .we_i   (    m_rw ),
-                        .be_i   (    m_be ),
+              sim_mem ( .clk_i  (             clk ),
+                        .en_i   (           m_req ),
+                        .we_i   (            m_rw ),
+                        .be_i   (            m_be ),
                         .addr_i (  m_addr[AW-1:2] ),
-                        .data_i ( m_wdata ),
-                        .data_o ( m_rdata ) );
+                        .data_i (         m_wdata ),
+                        .data_o (         m_rdata ) );
 
     assign m_req = mbus.req;
     assign m_rw = mbus.rw;
@@ -89,6 +89,15 @@ module tb #(  parameter int CLK_T = 10 );
         @(posedge rst);
         @(negedge clk);
         ctrl.cpu_en = 1'b1;
+        @(negedge clk);
+        ctrl.cpu_en = 1'b0;
+        #100ns;
+        @(negedge clk);
+        @(negedge clk);
+        @(negedge clk);
+        ctrl.cpu_bsy = 1'b1;
+        @(negedge clk);
+        ctrl.cpu_bsy = 1'b0;
         #1000ns;
         $finish();
     end

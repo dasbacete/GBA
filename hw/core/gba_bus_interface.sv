@@ -12,17 +12,16 @@ module gba_bus_interface ( input logic                     clk_i,
     typedef enum {
         off,
         boot,
+        flush,
         on
     } state_t;
 
     gba_bus #( .DW( CPU_DATA_W ), .AW( CPU_ADDR_W ) ) sys_bus_i ( .sys_clk ( clk_i ), .sys_rst_n ( rst_ni ) );
 
-    logic bus_bsy, buffer_empty;
+    logic bus_bsy, buffer_almost_empty, buffer_empty;
     logic do_fetch, do_read;
     state_t st, st_n;
 
-    assign do_fetch = ( st != off );
-    assign do_read = ( st == on ); // this needs one more state
     assign instr_vld_o = do_read;
 
     always_ff @( posedge clk_i ) begin
@@ -36,13 +35,36 @@ module gba_bus_interface ( input logic                     clk_i,
 
     always_comb begin
         st_n = st;
+        do_fetch = 1'b0;
+        do_read = 1'b0;
+        case ( st )
+            boot : begin
+                do_fetch = 1'b1;
+            end
+            flush : begin
+                do_read = 1'b1;
+            end
+            on : begin
+                do_read = 1'b1;
+                do_fetch = 1'b1;
+            end
+        endcase
         case ( st )
             off : begin
                 if ( en_i == 1'b1 ) begin
                     if ( buffer_empty == 1'b1 ) begin
                         st_n = boot;
                     end else begin
-                        st_n = on;
+                        st_n = flush;
+                    end
+                end
+            end
+            flush : begin 
+                if ( en_i == 1'b0 ) begin
+                    st_n = off;
+                end else begin
+                    if ( buffer_almost_empty == 1'b1 ) begin
+                        st_n = boot;
                     end
                 end
             end
@@ -50,7 +72,7 @@ module gba_bus_interface ( input logic                     clk_i,
                 if ( en_i == 1'b0 ) begin
                     st_n = off;
                 end else begin
-                    if ( buffer_empty == 1'b0 ) begin
+                    if ( sys_bus_i.vld == 1'b1 ) begin
                         st_n = on;
                     end
                 end
@@ -79,15 +101,16 @@ module gba_bus_interface ( input logic                     clk_i,
     // interface. To cut the combinational through the bsy path we might need
     // to add some other control logic.
     ff_fifo #( .DEPTH (           2 ),
-               .DW    ( CPU_INSTR_W ) )
-    instr_buffer_i ( .clk_i   (                    clk_i ), 
-                     .rst_ni  (                   rst_ni ),
-                     .pop_i   (                  do_read ), 
-                     .push_i  ( sys_bus_i.vld & ~bus_bsy ),
-                     .full_o  (                          ), 
-                     .empty_o (             buffer_empty ),
-                     .d_i     (          sys_bus_i.rdata ),
-                     .d_o     (                  instr_o ) );
+               .DW    ( CPU_INSTR_W ),
+               .AME   (           1 ) )
+    instr_buffer_i ( .clk_i      (                    clk_i ), 
+                     .rst_ni     (                   rst_ni ),
+                     .pop_i      (                  do_read ), 
+                     .push_i     ( sys_bus_i.vld & ~bus_bsy ),
+                     .empty_o    (             buffer_empty ),
+                     .am_empty_o (      buffer_almost_empty ), 
+                     .d_i        (          sys_bus_i.rdata ),
+                     .d_o        (                  instr_o ) );
 
     // Registered Bus Interface
     always_ff @( posedge clk_i ) begin // output

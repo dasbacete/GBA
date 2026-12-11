@@ -5,7 +5,8 @@ package cpu_pkg;
     parameter int CPU_INSTR_W = 32;
 
     typedef struct {
-        logic cpu_en;
+        logic cpu_start;
+        logic cpu_end;
         logic cpu_bsy;
         logic isa_mode; // 0 -> arm, 1 -> thumb
     } ctrl_t;
