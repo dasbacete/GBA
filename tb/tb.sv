@@ -56,7 +56,7 @@ module tb #(  parameter int CLK_T = 10 );
                         .en_i   (   m_req ),
                         .we_i   (    m_rw ),
                         .be_i   (    m_be ),
-                        .addr_i (  m_addr ),
+                        .addr_i (  m_addr[AW-1:2] ),
                         .data_i ( m_wdata ),
                         .data_o ( m_rdata ) );
 
