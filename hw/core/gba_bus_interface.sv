@@ -21,15 +21,15 @@ module gba_bus_interface ( input logic                     clk_i,
     logic do_fetch, do_read;
     state_t st, st_n;
 
-    assign do_fetch = ( st == on );
-    assign do_read = ( st != off );
-    assign intr_vld_o = do_read;
+    assign do_fetch = ( st != off );
+    assign do_read = ( st == on ); // this needs one more state
+    assign instr_vld_o = do_read;
 
     always_ff @( posedge clk_i ) begin
         if ( st != st_n ) begin
             st <= st_n;
         end
-        if ( rst_ni == 1'b1 ) begin
+        if ( rst_ni == 1'b0 ) begin
             st <= off;
         end
     end
@@ -39,7 +39,7 @@ module gba_bus_interface ( input logic                     clk_i,
         case ( st )
             off : begin
                 if ( en_i == 1'b1 ) begin
-                    if ( buffer_empty == 1'b0 ) begin
+                    if ( buffer_empty == 1'b1 ) begin
                         st_n = boot;
                     end else begin
                         st_n = on;
@@ -50,13 +50,13 @@ module gba_bus_interface ( input logic                     clk_i,
                 if ( en_i == 1'b0 ) begin
                     st_n = off;
                 end else begin
-                    if ( buffer_empty == 1'b1 ) begin
+                    if ( buffer_empty == 1'b0 ) begin
                         st_n = on;
                     end
                 end
             end
             on : begin
-                if ( en_i == 1'b1 ) begin
+                if ( en_i == 1'b0 ) begin
                     st_n = off;
                 end
             end
@@ -78,7 +78,7 @@ module gba_bus_interface ( input logic                     clk_i,
     // again, first it needs to empty the fifo -> State control inside this
     // interface. To cut the combinational through the bsy path we might need
     // to add some other control logic.
-    ff_fifo #( .DEPTH (           1 ),
+    ff_fifo #( .DEPTH (           2 ),
                .DW    ( CPU_INSTR_W ) )
     instr_buffer_i ( .clk_i   (                    clk_i ), 
                      .rst_ni  (                   rst_ni ),

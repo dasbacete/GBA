@@ -35,6 +35,9 @@ VBUILD      := --binary \
                --Mdir $(OBJ_DIR) \
                -o sim
 
+XRUN := xrun
+XFLAGS := -gui -timescale 1ns/1ps -access +rwc
+
 # Simulation arguments
 SIM_ARGS   ?=
 
@@ -82,7 +85,7 @@ lint: $(BUILDIR)
 # Compile
 # ============================================================
 
-compile: lint
+verilator-compile: verilator-lint
 	@echo "[BUILD] Compiling project..."
 
 	cd $(BUILDIR)/ && $(VERILATOR) \
@@ -96,10 +99,10 @@ compile: lint
 	@echo "[BUILD] Compilation successful"
 
 # ============================================================
-# Simulation
+# Verilator-Simulation
 # ============================================================
 
-sim: sw compile
+verilator-sim: sw verilator-compile
 	@echo "[SIM] Starting simulation..."
 
 	cd $(BUILDIR)/ && $(SIM_EXE) $(SIM_ARGS) \
@@ -107,6 +110,13 @@ sim: sw compile
 
 	@echo "[SIM] Simulation finished"
 
+# ============================================================
+# Xcelium-Simulation
+# ============================================================
+xcelium-sim: $(BUILDIR) sw
+	@echo "[SIM] Starting simulation..."
+	cd $(BUILDIR)/ && $(XRUN) -q -f ../$(SOURCE_LIST) $(XFLAGS) $(SIM_ARGS) -top $(TOP_MODULE) $(DEFINES)
+ 
 # ============================================================
 # Cleanup
 # ============================================================

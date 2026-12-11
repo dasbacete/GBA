@@ -47,7 +47,7 @@ module tb #(  parameter int CLK_T = 10 );
         end else begin
           $display("[TESTBENCH]: no firmware specified");
         end
-        $readmemb(firmware, sim_mem.mem);
+        $readmemh(firmware, sim_mem.mem);
     end
     /* Bus response */ 
     mem_block #( .WORDS ( MWORDS ),
@@ -84,6 +84,11 @@ module tb #(  parameter int CLK_T = 10 );
         $display( "[TESTBENCH]: RST_LO = %d ns\n", RST_LO);
         $display( "[TESTBENCH]: DW = %d ns\n", DW);
         $display( "[TESTBENCH]: AW = %d ns\n", AW);
+        ctrl.cpu_en = 1'b0;
+        ctrl.cpu_bsy = 1'b0;
+        @(posedge rst);
+        @(negedge clk);
+        ctrl.cpu_en = 1'b1;
         #1000ns;
         $finish();
     end
@@ -91,7 +96,7 @@ module tb #(  parameter int CLK_T = 10 );
 `ifdef VCD
     initial begin
         $dumpfile("./waveform.vcd");
-        $dumpvars(0, tb_top);
+        $dumpvars(0, tb);
     end
 `endif
 

@@ -84,7 +84,7 @@ $(BIN): $(ELF)
 	$(OBJCOPY) -O binary $< $@
 
 $(HEX): $(BIN)
-	$(PYTHON) -c 'from pathlib import Path; import struct; p=Path("$<"); d=p.read_bytes(); d+=b"\0"*((-len(d))%4); w=struct.iter_unpack("<I",d); Path("$@").write_text("".join(f"{x[0]:08x}\n" for x in w))'
+	$(PYTHON) ../utils/bin2hex.py ../sw/build/main.bin ../sw/build/main.hex
 
 .PHONY: disassemble
 disassemble: $(ELF)

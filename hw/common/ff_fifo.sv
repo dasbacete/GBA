@@ -17,11 +17,11 @@ module ff_fifo #( parameter int DEPTH = 1,
     assign empty_o = f_o_e && (rptr[DEPTH-1] == wptr[DEPTH-1]);
 
     always_ff @( posedge clk_i ) begin
-        if ( push_i == 1'b1 &&( full_o == 1'b0 || pop_i == 1'b1 ) ) begin
+        if ( push_i == 1'b1 ) begin
             wptr <= wptr + 1;
             regs[wptr[DEPTH-1:0]] <= d_i;
         end
-        if ( pop_i == 1'b1 && ( empty_o == 1'b0 || push_i == 1'b1 ) ) begin
+        if ( pop_i == 1'b1 ) begin
             rptr <= rptr + 1;
         end 
         if ( rst_ni == 1'b0 ) begin
