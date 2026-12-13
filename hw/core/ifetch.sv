@@ -3,8 +3,11 @@ import cpu_pkg::*;
 module ifetch ( input logic                   clk_i,
                 input logic                   rst_ni,
                 input ctrl_t                  ctrl_i,
+                input logic                   set_pc_i,
+                input logic  [CPU_ADDR_W-1:0] pc_i,
                 output logic                  instr_vld_o,
                 output logic [CPU_DATA_W-1:0] instr_o,
+                output logic [CPU_ADDR_W-1:0] pc_o,
                 gba_bus.master                sys_bus_m  );
 
     logic [CPU_ADDR_W-1:0] pf_PC, PC;   
@@ -13,7 +16,10 @@ module ifetch ( input logic                   clk_i,
     logic do_fetch;
 
     assign do_fetch = ifetch_en & ~ctrl_i.cpu_bsy;
-
+    
+    /* We need to flush the pipeline before
+     * we start fetching again, and delay the
+     * PC for the GP_registers */
     always_ff @( posedge clk_i ) begin 
         if ( do_fetch == 1'b1 ) begin
             if ( ctrl_i.isa_mode == 1'b1 ) begin
@@ -21,6 +27,9 @@ module ifetch ( input logic                   clk_i,
             end else begin
                 pf_PC <= pf_PC + 'd4;
             end 
+        end
+        if ( set_pc_i == 1'b1 ) begin
+            pf_PC <= pc_i;
         end
         if ( ctrl_i.cpu_start == 1'b1 ) begin
             ifetch_en <= 1'b1;
@@ -38,9 +47,12 @@ module ifetch ( input logic                   clk_i,
         .clk_i       (       clk_i ),
         .rst_ni      (      rst_ni ),
         .en_i        (    do_fetch ),
+        .flush_i     (    set_pc_i ),
+        .bsy_o       ( ),
         .addr_i      (       pf_PC ),
         .instr_vld_o ( instr_vld_o ),
         .instr_o     (     instr_o ),
+        .addr_o      (        pc_o ),
         .sys_bus_m   (   sys_bus_m ) );
 
 endmodule // ifetch

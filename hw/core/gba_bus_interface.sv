@@ -2,12 +2,15 @@
 import cpu_pkg::*;
 
 module gba_bus_interface ( input logic                     clk_i,
-                            input logic                     rst_ni,
-                            input logic                     en_i,
-                            input logic    [CPU_ADDR_W-1:0] addr_i,
-                            output logic                    instr_vld_o,
-                            output logic  [CPU_INSTR_W-1:0] instr_o,
-                            gba_bus.master                  sys_bus_m );
+                           input logic                     rst_ni,
+                           input logic                     en_i,
+                           input logic                     flush_i, // TBI
+                           output logic                    bsy_o, // TBI
+                           input logic    [CPU_ADDR_W-1:0] addr_i,
+                           output logic                    instr_vld_o,
+                           output logic  [CPU_INSTR_W-1:0] instr_o,
+                           output logic   [CPU_ADDR_W-1:0] addr_o, // TBI
+                           gba_bus.master                  sys_bus_m );
     
     typedef enum {
         off,
@@ -19,6 +22,7 @@ module gba_bus_interface ( input logic                     clk_i,
     gba_bus #( .DW( CPU_DATA_W ), .AW( CPU_ADDR_W ) ) sys_bus_i ( .sys_clk ( clk_i ), .sys_rst_n ( rst_ni ) );
 
     logic bus_bsy, buffer_almost_empty, buffer_empty;
+    logic [CPU_ADDR_W-1:0] PC_stored;
     logic do_fetch, do_read;
     state_t st, st_n;
 
@@ -94,6 +98,15 @@ module gba_bus_interface ( input logic                     clk_i,
     
     assign bus_bsy = sys_bus_m.bsy;
 
+    ff_fifo #( .DEPTH (          1 ),
+               .DW    ( CPU_ADDR_W ) )
+    PC_buffer_i ( .clk_i      (                    clk_i ), 
+                  .rst_ni     (                   rst_ni ),
+                  .pop_i      ( sys_bus_i.vld & ~bus_bsy ), 
+                  .push_i     ( sys_bus_m.req & ~bus_bsy ),
+                  .d_i        (           sys_bus_m.addr ),
+                  .d_o        (                PC_stored ) );
+
     // Counter CPU stalls
     // This fifo needs to pop every clk that CPU is on and ready to fetch an
     // instr. If CPU stalls fifo receives new data. Once CPU starts fetching
@@ -101,16 +114,16 @@ module gba_bus_interface ( input logic                     clk_i,
     // interface. To cut the combinational through the bsy path we might need
     // to add some other control logic.
     ff_fifo #( .DEPTH (           2 ),
-               .DW    ( CPU_INSTR_W ),
+               .DW    ( CPU_INSTR_W + CPU_ADDR_W ),
                .AME   (           1 ) )
-    instr_buffer_i ( .clk_i      (                    clk_i ), 
-                     .rst_ni     (                   rst_ni ),
-                     .pop_i      (                  do_read ), 
-                     .push_i     ( sys_bus_i.vld & ~bus_bsy ),
-                     .empty_o    (             buffer_empty ),
-                     .am_empty_o (      buffer_almost_empty ), 
-                     .d_i        (          sys_bus_i.rdata ),
-                     .d_o        (                  instr_o ) );
+    instr_buffer_i ( .clk_i      (                          clk_i ), 
+                     .rst_ni     (                         rst_ni ),
+                     .pop_i      (                        do_read ), 
+                     .push_i     (       sys_bus_i.vld & ~bus_bsy ),
+                     .empty_o    (                   buffer_empty ),
+                     .am_empty_o (            buffer_almost_empty ), 
+                     .d_i        ( { sys_bus_i.rdata, PC_stored } ),
+                     .d_o        (                        instr_o ) );
 
     // Registered Bus Interface
     always_ff @( posedge clk_i ) begin // output

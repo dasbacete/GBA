@@ -6,7 +6,8 @@ module tb #(  parameter int CLK_T = 10 );
 
     logic clk, rst;
     logic instr_vld;
-    logic [31:0] instr;
+    logic [DW-1:0] instr;
+    logic [AW-1:0] PC;
     ctrl_t ctrl;
 
     gba_bus #( .DW( DW ), .AW( AW ) ) mbus ( .sys_clk ( clk ), .sys_rst_n ( rst ) );
@@ -74,8 +75,11 @@ module tb #(  parameter int CLK_T = 10 );
     ifetch DuT ( .clk_i         (       clk ),
                  .rst_ni        (       rst ),
                  .ctrl_i        (      ctrl ),
+                 .set_pc_i      ( 1'b0 ), // TBD
+                 .pc_i          ( '0 ),   // TBD
                  .instr_vld_o   ( instr_vld ),
                  .instr_o       (     instr ),
+                 .pc_o          (        PC ),   // TBD
                  .sys_bus_m     (      mbus ) );
 
     /* Control */
