@@ -5,9 +5,9 @@ module tb #(  parameter int CLK_T = 10 );
     localparam int AW = $clog2(MWORDS);
 
     logic clk, rst;
-    logic instr_vld;
+    logic instr_vld, set_pc;
     logic [DW-1:0] instr;
-    logic [AW-1:0] PC;
+    logic [AW-1:0] PC, re_pc;
     ctrl_t ctrl;
 
     gba_bus #( .DW( DW ), .AW( AW ) ) mbus ( .sys_clk ( clk ), .sys_rst_n ( rst ) );
@@ -68,17 +68,19 @@ module tb #(  parameter int CLK_T = 10 );
     assign m_wdata = mbus.wdata;
     assign mbus.rdata = m_rdata;
     assign mbus.bsy = m_bsy;
+
+    assign re_pc = 'h10;
     always_ff @( posedge clk ) mbus.vld <= mbus.req & ~mbus.rw & ~m_bsy;
 
     /* DUT */
     ifetch DuT ( .clk_i         (       clk ),
                  .rst_ni        (       rst ),
                  .ctrl_i        (      ctrl ),
-                 .set_pc_i      ( 1'b0 ), // TBD
-                 .pc_i          ( '0 ),   // TBD
+                 .set_pc_i      (    set_pc ),
+                 .pc_i          (     re_pc ),
                  .instr_vld_o   ( instr_vld ),
                  .instr_o       (     instr ),
-                 .pc_o          (        PC ),   // TBD
+                 .pc_o          (        PC ),   
                  .sys_bus_m     (      mbus ) );
 
     /* Control */
@@ -92,6 +94,7 @@ module tb #(  parameter int CLK_T = 10 );
     m_bsy          = 1'b0;
     ctrl.cpu_start = 1'b0;
     ctrl.cpu_bsy   = 1'b0;
+    set_pc         = 1'b0;
 
     @(posedge rst);
 
@@ -113,6 +116,10 @@ module tb #(  parameter int CLK_T = 10 );
     repeat (3) @(posedge clk);
     m_bsy <= 1'b0;
 
+    repeat (40 / CLK_T) @(posedge clk);
+    set_pc <= 1'b1;
+    @(posedge clk);
+    set_pc <= 1'b0;
     #1000ns;
     $finish();
 end

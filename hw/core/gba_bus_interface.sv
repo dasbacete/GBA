@@ -1,40 +1,38 @@
 import cpu_pkg::*;
 
-// TODO: Implement flush signal for branch signals
-// boot and on transitions test when busvis bsy
-// boot and flush overlap
 module gba_bus_interface ( input logic                     clk_i,
                            input logic                     rst_ni,
                            input logic                     en_i,
                            output logic                    en_o,
                            input logic                     flush_i, // TBI
-                           output logic                    bsy_o, // TBI
+                           output logic                    bsy_o,
                            input logic    [CPU_ADDR_W-1:0] addr_i,
                            output logic                    instr_vld_o,
                            output logic  [CPU_INSTR_W-1:0] instr_o,
-                           output logic   [CPU_ADDR_W-1:0] addr_o, // TBI
+                           output logic   [CPU_ADDR_W-1:0] addr_o,
                            gba_bus.master                  sys_bus_m );
     
     typedef enum {
         off,
         boot,
         flush,
+        erase,
         on
     } state_t;
 
     gba_bus #( .DW( CPU_DATA_W ), .AW( CPU_ADDR_W ) ) sys_bus_i ( .sys_clk ( clk_i ), .sys_rst_n ( rst_ni ) );
 
-    logic bus_bsy, buffer_almost_empty, buffer_empty;
+    logic bus_bsy, buffer_almost_empty, buffer_empty, PC_buffer_almost_empty, PC_buffer_empty;
     logic [CPU_ADDR_W-1:0] PC_stored ;
     logic do_fetch, do_read, try_read;
     state_t st, st_n;
 
-    assign do_read = try_read & ~buffer_empty;
+    assign do_read = try_read & ~buffer_empty & en_i; // en_i transforms do_read from moore to mealy
     assign instr_vld_o = do_read;
     assign en_o = do_fetch;
 
     always_ff @( posedge clk_i ) begin
-        if ( st != st_n && bus_bsy == 1'b0 )  begin
+        if ( st != st_n )  begin // it should be independent of bsy_bus
             st <= st_n;
         end
         if ( rst_ni == 1'b0 ) begin
@@ -68,7 +66,7 @@ module gba_bus_interface ( input logic                     clk_i,
                     end
                 end
             end
-            flush : begin  // boot and flush could overlap for higher performance
+            flush : begin // flush and boot could overlap for better performance
                 if ( en_i == 1'b0 ) begin
                     st_n = off;
                 end else begin
@@ -77,7 +75,7 @@ module gba_bus_interface ( input logic                     clk_i,
                     end
                 end
             end
-            boot : begin // boot transition when bus_bsy must be tested
+            boot : begin
                 if ( en_i == 1'b0 ) begin
                     st_n = off;
                 end else begin
@@ -86,7 +84,15 @@ module gba_bus_interface ( input logic                     clk_i,
                     end
                 end
             end
-            on : begin // on transition when bus_bsy must be tested
+            erase : begin // erase and boot could overlap for better performance
+                if ( ( PC_buffer_almost_empty == 1'b1 && sys_bus_m.vld == 1'b1) || PC_buffer_empty == 1'b1 ) begin
+                    st_n = boot;
+                end
+            end
+            on : begin 
+                if ( flush_i == 1'b1 ) begin
+                    st_n = erase;
+                end
                 if ( en_i == 1'b0 ) begin
                     st_n = off;
                 end
@@ -95,7 +101,7 @@ module gba_bus_interface ( input logic                     clk_i,
     end
 
     // Request Generation
-    assign sys_bus_m.req = do_fetch;
+    assign sys_bus_m.req = do_fetch & ~flush_i; // TODO: flush hangs
     assign sys_bus_m.rw = 1'b0; // always_read
     assign sys_bus_m.addr = addr_i;
     assign sys_bus_m.wdata = 32'h0;
@@ -105,11 +111,14 @@ module gba_bus_interface ( input logic                     clk_i,
     assign bsy_o = bus_bsy;
 
     ff_fifo #( .DEPTH (          1 ),
+               .AME   (          1 ),
                .DW    ( CPU_ADDR_W ) )
     PC_buffer_i ( .clk_i      (                    clk_i ), 
                   .rst_ni     (                   rst_ni ),
                   .pop_i      (            sys_bus_m.vld ), 
                   .push_i     ( sys_bus_m.req & ~bus_bsy ),
+                  .am_empty_o (   PC_buffer_almost_empty ),
+                  .empty_o    (   PC_buffer_empty ),
                   .d_i        (           sys_bus_m.addr ),
                   .d_o        (                PC_stored ) );
 
@@ -126,31 +135,11 @@ module gba_bus_interface ( input logic                     clk_i,
                      .rst_ni     (                         rst_ni ),
                      .pop_i      (                        do_read ), 
                      .push_i     (                  sys_bus_m.vld ),
+                     .flush_i    (                        flush_i ),
                      .empty_o    (                   buffer_empty ),
                      .am_empty_o (            buffer_almost_empty ), 
                      .d_i        ( { sys_bus_m.rdata, PC_stored } ),
                      .d_o        (            { instr_o, addr_o } ) );
 
-//    // Registered Bus Interface
-//    always_ff @( posedge clk_i ) begin // output
-//        if ( ( sys_bus_i.req == 1'b1 || sys_bus_m.req == 1'b1 ) && bus_bsy == 1'b0 ) begin
-//            sys_bus_m.req <= sys_bus_i.req;
-//        end
-//        if ( sys_bus_i.req == 1'b1 && bus_bsy == 1'b0 ) begin
-//            sys_bus_m.wdata <= sys_bus_i.wdata;
-//            sys_bus_m.rw <= sys_bus_i.rw;
-//            sys_bus_m.be <= sys_bus_i.be;
-//            sys_bus_m.addr <= sys_bus_i.addr;
-//        end 
-//    end
-//
-//    always_ff @( posedge clk_i ) begin // input
-//        if ( sys_bus_i.vld == 1'b1 || sys_bus_m.vld == 1'b1 ) begin
-//            sys_bus_i.vld <= sys_bus_m.vld;
-//        end
-//        if ( sys_bus_m.vld == 1'b1 ) begin
-//            sys_bus_i.rdata <= sys_bus_m.rdata;
-//        end
-//    end
 
 endmodule // gba_bus_interaface

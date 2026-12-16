@@ -4,6 +4,7 @@ module ff_fifo #( parameter int DEPTH = 1,
                   parameter int AME = 0 )
                 ( input logic clk_i, rst_ni,
                   input logic pop_i, push_i,
+                  input logic flush_i,
                   output logic full_o, empty_o,
                   output logic am_full_o, am_empty_o,
                   input logic [DW-1:0] d_i,
@@ -32,6 +33,10 @@ module ff_fifo #( parameter int DEPTH = 1,
         if ( pop_i == 1'b1 ) begin
             rptr <= rptr + 1;
         end 
+        if ( flush_i == 1'b1 ) begin
+            rptr <= '0;
+            wptr <= '0;
+        end
         if ( rst_ni == 1'b0 ) begin
             rptr <= '0;
             wptr <= '0;
