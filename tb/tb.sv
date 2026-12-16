@@ -54,7 +54,7 @@ module tb #(  parameter int CLK_T = 10 );
     mem_block #( .WORDS ( MWORDS ),
                  .DW    (     DW ) )
               sim_mem ( .clk_i  (             clk ),
-                        .en_i   (           m_req ),
+                        .en_i   (  m_req & ~m_bsy ),
                         .we_i   (            m_rw ),
                         .be_i   (            m_be ),
                         .addr_i (  m_addr[AW-1:2] ),
@@ -68,8 +68,7 @@ module tb #(  parameter int CLK_T = 10 );
     assign m_wdata = mbus.wdata;
     assign mbus.rdata = m_rdata;
     assign mbus.bsy = m_bsy;
-    always_ff @( posedge clk ) mbus.vld <= mbus.req & ~mbus.rw;
-    assign m_bsy = 1'b0;
+    always_ff @( posedge clk ) mbus.vld <= mbus.req & ~mbus.rw & ~m_bsy;
 
     /* DUT */
     ifetch DuT ( .clk_i         (       clk ),
@@ -84,27 +83,39 @@ module tb #(  parameter int CLK_T = 10 );
 
     /* Control */
     initial begin : ctrl_block
-        $display( "[TESTBENCH]: CLK_T = %d ns\n", CLK_T);
-        $display( "[TESTBENCH]: RST_LO = %d ns\n", RST_LO);
-        $display( "[TESTBENCH]: DW = %d ns\n", DW);
-        $display( "[TESTBENCH]: AW = %d ns\n", AW);
-        ctrl.cpu_en = 1'b0;
-        ctrl.cpu_bsy = 1'b0;
-        @(posedge rst);
-        @(negedge clk);
-        ctrl.cpu_en = 1'b1;
-        @(negedge clk);
-        ctrl.cpu_en = 1'b0;
-        #100ns;
-        @(negedge clk);
-        @(negedge clk);
-        @(negedge clk);
-        ctrl.cpu_bsy = 1'b1;
-        @(negedge clk);
-        ctrl.cpu_bsy = 1'b0;
-        #1000ns;
-        $finish();
-    end
+    $display( "[TESTBENCH]: CLK_T = %d ns\n", CLK_T);
+    $display( "[TESTBENCH]: RST_LO = %d ns\n", RST_LO);
+    $display( "[TESTBENCH]: DW = %d ns\n", DW);
+    $display( "[TESTBENCH]: AW = %d ns\n", AW);
+
+    // time-0 initialisation: blocking is fine here
+    m_bsy          = 1'b0;
+    ctrl.cpu_start = 1'b0;
+    ctrl.cpu_bsy   = 1'b0;
+
+    @(posedge rst);
+
+    // cpu_start pulse on the falling edge (already race-free)
+    @(negedge clk);
+    ctrl.cpu_start = 1'b1;
+    @(negedge clk);
+    ctrl.cpu_start = 1'b0;
+
+    // ~100 ns, counted in cycles, then cpu_bsy for 3 cycles
+    repeat (100 / CLK_T) @(posedge clk);
+    ctrl.cpu_bsy <= 1'b1;
+    repeat (3) @(posedge clk);
+    ctrl.cpu_bsy <= 1'b0;
+
+    // ~200 ns later, m_bsy for 3 cycles: no #201ns / #1ns tricks
+    repeat (200 / CLK_T) @(posedge clk);
+    m_bsy <= 1'b1;
+    repeat (3) @(posedge clk);
+    m_bsy <= 1'b0;
+
+    #1000ns;
+    $finish();
+end
 
 `ifdef VCD
     initial begin

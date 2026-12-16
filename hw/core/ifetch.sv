@@ -13,15 +13,16 @@ module ifetch ( input logic                   clk_i,
     logic [CPU_ADDR_W-1:0] pf_PC, PC;   
     logic [CPU_DATA_W-1:0] instr;
     logic instr_vld, ifetch_en;
-    logic do_fetch;
+    logic bus_bsy;
+    logic do_fetch, en_bus_iface;
 
-    assign do_fetch = ifetch_en & ~ctrl_i.cpu_bsy;
+    assign en_bus_iface = ifetch_en & ~ctrl_i.cpu_bsy;
     
     /* We need to flush the pipeline before
      * we start fetching again, and delay the
      * PC for the GP_registers */
     always_ff @( posedge clk_i ) begin 
-        if ( do_fetch == 1'b1 ) begin
+        if ( do_fetch == 1'b1 && bus_bsy == 1'b0 ) begin
             if ( ctrl_i.isa_mode == 1'b1 ) begin
                 pf_PC <= pf_PC + 'd2;
             end else begin
@@ -46,9 +47,10 @@ module ifetch ( input logic                   clk_i,
     gba_bus_interface bus_interface_i ( 
         .clk_i       (       clk_i ),
         .rst_ni      (      rst_ni ),
-        .en_i        (    do_fetch ),
+        .en_i        (en_bus_iface ),
+        .en_o        (    do_fetch ),
         .flush_i     (    set_pc_i ),
-        .bsy_o       ( ),
+        .bsy_o       (     bus_bsy ),
         .addr_i      (       pf_PC ),
         .instr_vld_o ( instr_vld_o ),
         .instr_o     (     instr_o ),

@@ -42,21 +42,25 @@ module ff_fifo #( parameter int DEPTH = 1,
 
     // MONITOR
     // Fail if writing while FIFO is full
-    property p_no_write_when_full;
-      @(posedge clk_i) disable iff (!rst_ni)
-        !(push_i && full_o);
-    endproperty
-    
-    assert_no_write_when_full: assert property (p_no_write_when_full)
-      else $error("FIFO write attempted while FULL");
+    asserr_no_write__when_full: assert property (
+        @(posedge clk_i) disable iff (!rst_ni)
+        !( (push_i == 1'b1) && (full_o == 1'b1) && (pop_i == 1'b0) )
+    ) else $error (
+        "FIFO FULL violation: push=%b full=%b rst_n=%b",
+            $sampled(push_i),
+            $sampled(full_o),
+            $sampled(rst_ni)
+    );
     
     // Fail if reading while FIFO is empty
-    property p_no_read_when_empty;
-      @(posedge clk_i) disable iff (!rst_ni)
-        !(pop_i && empty_o);
-    endproperty
-    
-    assert_no_read_when_empty: assert property (p_no_read_when_empty)
-      else $error("FIFO read attempted while EMPTY");
+    assert_no_read_when_empty: assert property (
+        @(posedge clk_i) disable iff (!rst_ni)
+        !( (pop_i === 1'b1) && (empty_o === 1'b1) )
+    ) else $error (
+        "FIFO EMPTY violation: pop=%b empty=%b rst_n=%b",
+            $sampled(pop_i),
+            $sampled(empty_o),
+            $sampled(rst_ni)
+    );
 
 endmodule // ff_fifo
