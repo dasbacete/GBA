@@ -1,5 +1,6 @@
 import cpu_pkg::*;
 
+// Flush must only happens if instruction buffer is almost full
 module ifetch ( input logic                   clk_i,
                 input logic                   rst_ni,
                 input ctrl_t                  ctrl_i,
