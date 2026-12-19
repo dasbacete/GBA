@@ -26,7 +26,7 @@ APP_DIR   := apps/$(PROJECT)
 BUILD_DIR := build
 
 # Sources
-C_SRC         := $(APP_DIR)/main.c
+C_SRC         := $(APP_DIR)/main.s
 BOOT_SRC      := firmware/boot.s
 LINKER_SCRIPT := firmware/linker/linker.ld
 

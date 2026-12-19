@@ -2,5 +2,9 @@
 ../hw/common/gba_bus.sv
 ../hw/common/mem_block.sv
 ../hw/core/dependencies/cpu_pkg.sv
-../hw/core/gba_bus_interface.sv  
+../hw/core/GP_regs.sv
+../hw/core/arm_core.sv
+../hw/core/arm_decoder_ctrl.sv
+../hw/core/gba_bus_interface.sv
+../hw/core/idecode.sv
 ../hw/core/ifetch.sv

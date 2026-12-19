@@ -8,7 +8,7 @@ module tb #(  parameter int CLK_T = 10 );
     logic instr_vld, set_pc;
     logic [DW-1:0] instr;
     logic [AW-1:0] PC, re_pc;
-    ctrl_t ctrl;
+    logic start;
 
     gba_bus #( .DW( DW ), .AW( AW ) ) mbus ( .sys_clk ( clk ), .sys_rst_n ( rst ) );
 
@@ -72,54 +72,36 @@ module tb #(  parameter int CLK_T = 10 );
     assign re_pc = 'h10;
     always_ff @( posedge clk ) mbus.vld <= mbus.req & ~mbus.rw & ~m_bsy;
 
-    /* DUT */
-    ifetch DuT ( .clk_i         (       clk ),
-                 .rst_ni        (       rst ),
-                 .ctrl_i        (      ctrl ),
-                 .set_pc_i      (    set_pc ),
-                 .pc_i          (     re_pc ),
-                 .instr_vld_o   ( instr_vld ),
-                 .instr_o       (     instr ),
-                 .pc_o          (        PC ),   
-                 .sys_bus_m     (      mbus ) );
-
+    arm_core DuT ( .clk_i     (   clk ),
+                   .rst_ni    (   rst ),
+                   .start_i   ( start ),
+                   .sys_bus_m ( mbus ) );
     /* Control */
     initial begin : ctrl_block
     $display( "[TESTBENCH]: CLK_T = %d ns\n", CLK_T);
     $display( "[TESTBENCH]: RST_LO = %d ns\n", RST_LO);
-    $display( "[TESTBENCH]: DW = %d ns\n", DW);
-    $display( "[TESTBENCH]: AW = %d ns\n", AW);
+    $display( "[TESTBENCH]: DW = %d\n", DW);
+    $display( "[TESTBENCH]: AW = %d\n", AW);
 
     // time-0 initialisation: blocking is fine here
-    m_bsy          = 1'b0;
-    ctrl.cpu_start = 1'b0;
-    ctrl.cpu_bsy   = 1'b0;
-    set_pc         = 1'b0;
+    m_bsy = 1'b0;
+    start = 1'b0;
+    set_pc = 1'b0;
 
     @(posedge rst);
 
     // cpu_start pulse on the falling edge (already race-free)
     @(negedge clk);
-    ctrl.cpu_start = 1'b1;
+    start = 1'b1;
     @(negedge clk);
-    ctrl.cpu_start = 1'b0;
-
-    // ~100 ns, counted in cycles, then cpu_bsy for 3 cycles
-    repeat (100 / CLK_T) @(posedge clk);
-    ctrl.cpu_bsy <= 1'b1;
-    repeat (3) @(posedge clk);
-    ctrl.cpu_bsy <= 1'b0;
+    start = 1'b0;
 
     // ~200 ns later, m_bsy for 3 cycles: no #201ns / #1ns tricks
-    repeat (200 / CLK_T) @(posedge clk);
-    m_bsy <= 1'b1;
-    repeat (3) @(posedge clk);
-    m_bsy <= 1'b0;
+    //repeat (200 / CLK_T) @(posedge clk);
+    //m_bsy <= 1'b1;
+    //repeat (3) @(posedge clk);
+    //m_bsy <= 1'b0;
 
-    repeat (40 / CLK_T) @(posedge clk);
-    set_pc <= 1'b1;
-    @(posedge clk);
-    set_pc <= 1'b0;
     #1000ns;
     $finish();
 end
