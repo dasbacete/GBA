@@ -20,7 +20,8 @@ module idecode (
     input logic [CPU_DATA_W/8-1:0] wr_be_i,
     input logic                    u_flags_i,
     input logic                    c_flag_i,
-    input logic                    v_flag_i );
+    input logic                    v_flag_i,
+    output logic                   cpu_bsy_o );
 
     logic                   id_instr_vld;
     logic             [3:0] rd_addr, rn_addr;
@@ -28,6 +29,8 @@ module idecode (
     logic                   imm_vld, u_flags;
     logic            [11:0] imm;
     logic [CPU_INSTR_W-1:0] cpsr;
+
+    logic                   raw_dep;
 
     arm_decoder_ctrl decoder_i (
         .clk_i        (       clk_i ), 
@@ -52,18 +55,34 @@ module idecode (
         .wdata_i    ( wr_data_i ),
         .raddr_i    (   rn_addr ),
         .waddr_i    ( rd_addr_i ),
-        .rdata_o,
+        .rdata_o    ( ),
         .wr_pc_o    (   wr_pc_o ),
         .pc_i       (      PC_i ),
         .pc_o       (      PC_o ),
         .u_flags_i  ( u_flags_i ),
         .c_i        (  c_flag_i ), 
         .v_i        (  v_flag_i ),
-        .excp_i,
-        .rst_excp_i,
-        .cpsr_o  ( cpsr ),
-        .spsr_o );
+        .excp_i     ( 1'b0 ),
+        .rst_excp_i ( 1'b0 ),
+        .cpsr_o      ( cpsr ),
+        .spsr_o     ( ) );
 
+    /** Trigger RAW **/
+    always_ff @(posedge clk) begin
+        if ( u_flags_i == 1'b1 ) begin
+            raw_dep <= 1'b1;
+        end
+        if ( raw_dep == 1'b1 && instr_vld_i == 1'b1) begin
+            raw_dep <= 1'b0;
+        end
+        if ( rst_ni == 1'b0 ) begin
+            raw_dep <= 1'b0;
+        end
+    end
+    assign cpu_bsy_o = raw_dep & instr_vld_i;
+    /*****************/
+
+    /** Pipeline **/
     always_ff @(posedge clk_i) begin
         if ( wr_reg_o == 1'b1 || wr_reg == 1'b1 ) begin
             wr_reg_o <= wr_reg;
