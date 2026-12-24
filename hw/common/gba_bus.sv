@@ -22,4 +22,4 @@ interface gba_bus #( parameter int DW = 32,
         output bsy, vld, rdata
     );
 
-endinterface; // gba_bus
+endinterface // gba_bus

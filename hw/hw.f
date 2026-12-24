@@ -1,10 +1,11 @@
+../hw/core/dependencies/cpu_pkg.sv
 ../hw/common/ff_fifo.sv
 ../hw/common/gba_bus.sv
 ../hw/common/mem_block.sv
-../hw/core/dependencies/cpu_pkg.sv
 ../hw/core/GP_regs.sv
-../hw/core/arm_core.sv
-../hw/core/arm_decoder_ctrl.sv
+../hw/core/decoder.sv
 ../hw/core/gba_bus_interface.sv
+../hw/core/barrel_shifter.sv
 ../hw/core/idecode.sv
 ../hw/core/ifetch.sv
+../hw/core/arm_core.sv

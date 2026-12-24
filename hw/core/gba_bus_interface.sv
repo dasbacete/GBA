@@ -1,11 +1,12 @@
 import cpu_pkg::*;
 
+// TODO: flush buffer if stall and almost full;
 module gba_bus_interface ( input logic                     clk_i,
                            input logic                     rst_ni,
                            input logic                     en_i,
                            output logic                    en_o,
-                           input logic                     flush_i, // TBI
-                           output logic                    bsy_o,
+                           input logic                     stall_i,
+                           input logic                     rst_pl_i, // TBI
                            input logic    [CPU_ADDR_W-1:0] addr_i,
                            output logic                    instr_vld_o,
                            output logic  [CPU_INSTR_W-1:0] instr_o,
@@ -14,22 +15,21 @@ module gba_bus_interface ( input logic                     clk_i,
     
     typedef enum {
         off,
-        boot,
+        reset,
         flush,
-        erase,
         on
     } state_t;
 
     gba_bus #( .DW( CPU_DATA_W ), .AW( CPU_ADDR_W ) ) sys_bus_i ( .sys_clk ( clk_i ), .sys_rst_n ( rst_ni ) );
 
-    logic bus_bsy, buffer_almost_empty, buffer_empty, PC_buffer_almost_empty, PC_buffer_empty;
-    logic [CPU_ADDR_W-1:0] PC_stored ;
-    logic do_fetch, do_read, try_read;
+    logic [CPU_ADDR_W-1:0] addr_stored;
+    logic instr_buffer_almost_full, instr_buffer_full;
+    logic instr_buffer_almost_empty, instr_buffer_empty;
+    logic do_fetch;
+    logic instr_vld, instr_vld_op;
+    logic addr_buffer_almost_empty, addr_buffer_empty;
+    logic reset_pipe; 
     state_t st, st_n;
-
-    assign do_read = try_read & ~buffer_empty & en_i; // en_i transforms do_read from moore to mealy
-    assign instr_vld_o = do_read;
-    assign en_o = do_fetch;
 
     always_ff @( posedge clk_i ) begin
         if ( st != st_n )  begin // it should be independent of bsy_bus
@@ -41,86 +41,55 @@ module gba_bus_interface ( input logic                     clk_i,
     end
 
     always_comb begin
-        st_n = st;
         do_fetch = 1'b0;
-        try_read = 1'b0;
+        st_n = st;
         case ( st )
-            boot : begin
-                do_fetch = 1'b1;
-            end
-            flush : begin
-                try_read = 1'b1;
-            end
-            on : begin
-                try_read = 1'b1;
-                do_fetch = 1'b1;
-            end
+           on : do_fetch = 1'b1; 
         endcase
         case ( st )
             off : begin
-                if ( en_i == 1'b1 ) begin
-                    if ( buffer_empty == 1'b1 ) begin
-                        st_n = boot;
-                    end else begin
-                        st_n = flush;
-                    end
-                end
+                if ( en_i == 1'b1 )
+                    st_n = on;         
             end
-            flush : begin // flush and boot could overlap for better performance
-                if ( en_i == 1'b0 ) begin
+            on : begin
+                if ( stall_i == 1'b1 && instr_buffer_almost_full == 1'b1 ) 
+                    st_n = flush;
+                if ( rst_pl_i == 1'b1 || en_i == 1'b0)
+                    st_n = reset; 
+            end
+            reset : begin
+                if ( (addr_buffer_almost_empty == 1'b1 && sys_bus_m.vld == 1'b1) || addr_buffer_empty == 1'b1) 
+                    st_n = on; 
+                else if ( en_i == 1'b0 )
                     st_n = off;
-                end else begin
-                    if ( buffer_almost_empty == 1'b1 ) begin
-                        st_n = boot;
-                    end
-                end
             end
-            boot : begin
-                if ( en_i == 1'b0 ) begin
-                    st_n = off;
-                end else begin
-                    if ( sys_bus_m.vld == 1'b1 ) begin
-                        st_n = on;
-                    end
-                end
-            end
-            erase : begin // erase and boot could overlap for better performance
-                if ( ( PC_buffer_almost_empty == 1'b1 && sys_bus_m.vld == 1'b1) || PC_buffer_empty == 1'b1 ) begin
-                    st_n = boot;
-                end
-            end
-            on : begin 
-                if ( flush_i == 1'b1 ) begin
-                    st_n = erase;
-                end
-                if ( en_i == 1'b0 ) begin
-                    st_n = off;
-                end
+            flush : begin
+                if ( (addr_buffer_almost_empty == 1'b1 && sys_bus_m.vld == 1'b1) || addr_buffer_empty == 1'b1) 
+                    st_n = on; 
             end
         endcase
     end
 
+    // CPU side
+    assign en_o = do_fetch & ~sys_bus_m.bsy;
     // Request Generation
-    assign sys_bus_m.req = do_fetch & ~flush_i; // TODO: flush hangs
+    assign sys_bus_m.req = do_fetch & ~rst_pl_i; // TODO: flush hangs
     assign sys_bus_m.rw = 1'b0; // always_read
     assign sys_bus_m.addr = addr_i;
     assign sys_bus_m.wdata = 32'h0;
     assign sys_bus_m.be = 4'hF;
     
-    assign bus_bsy = sys_bus_m.bsy;
-    assign bsy_o = bus_bsy;
-
     ff_fifo #( .DEPTH (          1 ),
                .AME   (          1 ),
                .DW    ( CPU_ADDR_W ) )
-    PC_buffer_i ( .clk_i      (                    clk_i ), 
-                  .rst_ni     (                   rst_ni ),
-                  .pop_i      (            sys_bus_m.vld ), 
-                  .push_i     ( sys_bus_m.req & ~bus_bsy ),
-                  .am_empty_o (   PC_buffer_almost_empty ),
-                  .empty_o    (   PC_buffer_empty ),
-                  .d_i        (           sys_bus_m.addr ),
-                  .d_o        (                PC_stored ) );
+    addr_buffer_i ( .clk_i    (                          clk_i ), 
+                  .rst_ni     (                         rst_ni ),
+                  .pop_i      (                  sys_bus_m.vld ), 
+                  .push_i     ( sys_bus_m.req & ~sys_bus_m.bsy ),
+                  .am_empty_o (       addr_buffer_almost_empty ),
+                  .empty_o    (              addr_buffer_empty ),
+                  .d_i        (                 sys_bus_m.addr ),
+                  .d_o        (                    addr_stored ) );
 
     // Counter CPU stalls
     // This fifo needs to pop every clk that CPU is on and ready to fetch an
@@ -128,18 +97,33 @@ module gba_bus_interface ( input logic                     clk_i,
     // again, first it needs to empty the fifo -> State control inside this
     // interface. To cut the combinational through the bsy path we might need
     // to add some other control logic.
-    ff_fifo #( .DEPTH (           2 ),
+    ff_fifo #( .DEPTH (                        2 ),
                .DW    ( CPU_INSTR_W + CPU_ADDR_W ),
-               .AME   (           1 ) )
-    instr_buffer_i ( .clk_i      (                          clk_i ), 
-                     .rst_ni     (                         rst_ni ),
-                     .pop_i      (                        do_read ), 
-                     .push_i     (                  sys_bus_m.vld ),
-                     .flush_i    (                        flush_i ),
-                     .empty_o    (                   buffer_empty ),
-                     .am_empty_o (            buffer_almost_empty ), 
-                     .d_i        ( { sys_bus_m.rdata, PC_stored } ),
-                     .d_o        (            { instr_o, addr_o } ) );
+               .AMF   (                        1 ),
+               .AME   (                        1 ),
+               .RST   (                        1 ) )
+    instr_buffer_i ( .clk_i          (                            clk_i ), 
+                     .rst_ni         (                           rst_ni ),
+                     .pop_i          (           instr_vld_o & ~stall_i ), 
+                     .push_i         (     sys_bus_m.vld && ~reset_pipe ),
+                     .flush_i        (                         rst_pl_i ),
+                     .full_o         (                instr_buffer_full ),
+                     .am_full_o  (       instr_buffer_almost_i_full ),
+                     .empty_o        (               instr_buffer_empty ),
+                     .am_empty_o (      instr_buffer_almost_i_empty ),
+                     .d_i            ( { sys_bus_m.rdata, addr_stored } ),
+                     .d_o            (              { instr_o, addr_o } ) );
 
+    assign reset_pipe  = rst_pl_i || ( st == reset);
+    assign instr_vld   = sys_bus_m.vld & ~reset_pipe;
+    assign instr_vld_o =  instr_vld_op & ~reset_pipe & ~stall_i;
+    always_ff @(posedge clk_i) begin
+        if ( ( instr_vld_op == 1'b1 || instr_vld == 1'b1 )  && stall_i == 1'b0 ) begin
+            instr_vld_op <= instr_vld;
+        end
+        if ( rst_ni == 1'b0 ) begin
+            instr_vld_op <= 1'b0;
+        end
+    end
 
 endmodule // gba_bus_interaface

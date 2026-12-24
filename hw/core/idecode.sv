@@ -19,6 +19,7 @@ module idecode (
     input logic  [CPU_REGS_L2-1:0] rd_addr_i,
     input logic [CPU_DATA_W/8-1:0] wr_be_i,
     input logic                    u_flags_i,
+    output logic                   u_flags_o,
     input logic                    c_flag_i,
     input logic                    v_flag_i,
     output logic                   cpu_bsy_o );
@@ -68,7 +69,7 @@ module idecode (
         .spsr_o     ( ) );
 
     /** Trigger RAW **/
-    always_ff @(posedge clk) begin
+    always_ff @(posedge clk_i) begin
         if ( u_flags_i == 1'b1 ) begin
             raw_dep <= 1'b1;
         end
@@ -79,7 +80,7 @@ module idecode (
             raw_dep <= 1'b0;
         end
     end
-    assign cpu_bsy_o = raw_dep & instr_vld_i;
+    assign cpu_bsy_o = raw_dep;
     /*****************/
 
     /** Pipeline **/
@@ -102,9 +103,9 @@ module idecode (
         end
         if ( rst_ni == 1'b0 ) begin
             wr_reg_o <= 1'b0;
-            u_flahs_o <= 1'b0;
+            u_flags_o <= 1'b0;
             imm_vld_o <= 1'b0;
         end
     end
 
-endmodule;
+endmodule

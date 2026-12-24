@@ -8,7 +8,7 @@ module tb #(  parameter int CLK_T = 10 );
     logic instr_vld, set_pc;
     logic [DW-1:0] instr;
     logic [AW-1:0] PC, re_pc;
-    logic start;
+    logic start, ended, isa_mode;
 
     gba_bus #( .DW( DW ), .AW( AW ) ) mbus ( .sys_clk ( clk ), .sys_rst_n ( rst ) );
 
@@ -72,10 +72,11 @@ module tb #(  parameter int CLK_T = 10 );
     assign re_pc = 'h10;
     always_ff @( posedge clk ) mbus.vld <= mbus.req & ~mbus.rw & ~m_bsy;
 
-    arm_core DuT ( .clk_i     (   clk ),
-                   .rst_ni    (   rst ),
-                   .start_i   ( start ),
-                   .sys_bus_m ( mbus ) );
+    arm_core DuT ( .clk_i      (      clk ),
+                   .rst_ni     (      rst ),
+                   .start_i    (    start ),
+                   .end_i      (    ended ),
+                   .sys_bus_m  (     mbus ) );
     /* Control */
     initial begin : ctrl_block
     $display( "[TESTBENCH]: CLK_T = %d ns\n", CLK_T);
@@ -86,6 +87,7 @@ module tb #(  parameter int CLK_T = 10 );
     // time-0 initialisation: blocking is fine here
     m_bsy = 1'b0;
     start = 1'b0;
+    ended = 1'b0;
     set_pc = 1'b0;
 
     @(posedge rst);

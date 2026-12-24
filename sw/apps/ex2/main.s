@@ -11,9 +11,9 @@ _start:
         mov   r4, #0               @ 0x10
         mov   r7, #0               @ 0x14
         mov   pc, #0x40            @ 0x18  jump: immediate
-        mvn   r0, #0               @ 0x1C  must NOT execute (flushed)
-        mvn   r0, #0               @ 0x20  must NOT execute (flushed)
-
+        mov   r0, #7               @ 0x1C  must NOT execute (flushed)
+        mov   r0, #F               @ 0x20  must NOT execute (flushed)
+        
         .org  0x40
         mov   r1, #1               @ 0x40  r1 = 1
         mov   r5, #0x80            @ 0x44  r5 = 0x80

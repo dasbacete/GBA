@@ -22,7 +22,7 @@ SIM_EXE     := $(OBJ_DIR)/sim
 # Verilator flags
 EFLAGS      ?= 
 
-VFLAGS      := --timing \
+VFLAGS      := -clean -linedebug -gateloopwarn --timing \
                --timescale 1ns/1ps \
                --assert \
                --trace-fst \
@@ -113,7 +113,7 @@ verilator-sim: sw verilator-compile
 # ============================================================
 # Xcelium-Simulation
 # ============================================================
-xcelium-sim: $(BUILDIR) sw
+xcelium-sim: $(BUILDIR)
 	@echo "[SIM] Starting simulation..."
 	cd $(BUILDIR)/ && $(XRUN) -q -f ../$(SOURCE_LIST) $(XFLAGS) $(SIM_ARGS) -top $(TOP_MODULE) $(DEFINES)
  
